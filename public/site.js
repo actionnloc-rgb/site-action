@@ -94,26 +94,676 @@ function setMenu(open) {
 
 menuButton.addEventListener('click', () => setMenu(menuButton.getAttribute('aria-expanded') === 'false'));
 navigation.addEventListener('click', (event) => {
-  if (event.target.closest('a')) setMenu(false);
+  const link = event.target.closest('a');
+  if (!link) return;
+  setMenu(false);
+  navigation.querySelectorAll('a').forEach((a) => a.classList.toggle('is-active', a === link));
 });
 
+const catalogSection = document.querySelector('#equipamentos');
 const filterRow = document.querySelector('.filter-row');
+const brandFilterRow = document.querySelector('#brand-filter-row');
+const brandFilterGroup = document.querySelector('#brand-filter-group');
+const mobileCategorySelect = document.querySelector('#mobile-category-select');
+const mobileBrandSelect = document.querySelector('#mobile-brand-select');
+const equipmentSearchInput = document.querySelector('#equipment-search');
+const equipmentSearchClear = document.querySelector('#equipment-search-clear');
+const equipmentEmptyState = document.querySelector('#equipment-empty-state');
 const productGrid = document.querySelector('.product-grid');
 const filterStatus = document.querySelector('#filter-status');
+const equipmentRange = document.querySelector('#equipment-range');
+const equipmentPagination = document.querySelector('#equipment-pagination');
+
+const PAGE_SIZE = 5;
+const EQUIPMENT_PAGE_SIZE = PAGE_SIZE;
+let currentEquipmentFilter = 'all';
+let currentBrandFilter = 'all';
+let currentSearchQuery = '';
+let currentServiceFilter = 'all';
+let currentServiceSearchQuery = '';
+let equipmentCurrentPage = 1;
+let servicesCurrentPage = 1;
+let projectsCurrentPage = 1;
+
+const KNOWN_BRANDS = {
+  amaran: 'amaran',
+  aputure: 'Aputure',
+  arri: 'ARRI',
+  astera: 'Astera',
+  avenger: 'Avenger',
+  blackmagic: 'Blackmagic',
+  canon: 'Canon',
+  dedolight: 'Dedolight',
+  dji: 'DJI',
+  godox: 'Godox',
+  hollyland: 'Hollyland',
+  kino: 'Kino Flo',
+  kupo: 'Kupo',
+  litepanels: 'Litepanels',
+  manfrotto: 'Manfrotto',
+  matthews: 'Matthews',
+  nanlite: 'Nanlite',
+  nanlux: 'Nanlux',
+  profoto: 'Profoto',
+  quasar: 'Quasar',
+  red: 'RED',
+  sachtler: 'Sachtler',
+  sennheiser: 'Sennheiser',
+  smallrig: 'SmallRig',
+  sony: 'Sony',
+  teradek: 'Teradek',
+  zeiss: 'ZEISS'
+};
+
+function normalizeSearchText(val) {
+  return String(val || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function detectEquipmentBrand(item) {
+  const explicit = item && typeof item.brand === 'string' ? item.brand.trim() : '';
+  if (explicit) {
+    return { slug: normalizeSearchText(explicit).replace(/[^a-z0-9]+/g, '-'), label: explicit };
+  }
+  const title = item && typeof item.title === 'string' ? item.title.trim() : '';
+  const firstWord = normalizeSearchText(title.split(/[\s\-/]+/)[0] || '');
+  if (firstWord && KNOWN_BRANDS[firstWord]) {
+    return { slug: firstWord, label: KNOWN_BRANDS[firstWord] };
+  }
+  return { slug: '', label: '' };
+}
+
+function syncCategoryControls() {
+  if (filterRow) {
+    [...filterRow.querySelectorAll('button[data-filter]')].forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.filter === currentEquipmentFilter));
+    });
+  }
+  if (mobileCategorySelect) {
+    mobileCategorySelect.value = currentEquipmentFilter;
+  }
+}
+
+function syncBrandControls() {
+  if (brandFilterRow) {
+    [...brandFilterRow.querySelectorAll('button[data-brand]')].forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.brand === currentBrandFilter));
+    });
+  }
+  if (mobileBrandSelect) {
+    mobileBrandSelect.value = currentBrandFilter;
+  }
+}
+
+function rebuildBrandFiltersFromDom() {
+  const brandMap = new Map();
+  const products = [...productGrid.querySelectorAll('[data-product]')];
+  products.forEach((product) => {
+    const slug = (product.dataset.brand || '').trim();
+    if (!slug) return;
+    if (!brandMap.has(slug)) {
+      const item = equipmentCatalog.get(product.dataset.product);
+      const label = (item && item.brandLabel) || KNOWN_BRANDS[slug] || slug.charAt(0).toUpperCase() + slug.slice(1);
+      brandMap.set(slug, label);
+    }
+  });
+
+  const sortedBrands = [...brandMap.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+
+  if (brandFilterRow) {
+    brandFilterRow.replaceChildren();
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.dataset.brand = 'all';
+    allBtn.setAttribute('aria-pressed', String(currentBrandFilter === 'all'));
+    allBtn.textContent = 'Todas';
+    brandFilterRow.append(allBtn);
+
+    sortedBrands.forEach(([slug, label]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.brand = slug;
+      btn.setAttribute('aria-pressed', String(currentBrandFilter === slug));
+      btn.textContent = label;
+      brandFilterRow.append(btn);
+    });
+  }
+
+  if (brandFilterGroup) {
+    brandFilterGroup.hidden = sortedBrands.length === 0;
+  }
+
+  if (mobileBrandSelect) {
+    mobileBrandSelect.replaceChildren();
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = 'all';
+    defaultOpt.textContent = 'Marcas';
+    mobileBrandSelect.append(defaultOpt);
+    sortedBrands.forEach(([slug, label]) => {
+      const opt = document.createElement('option');
+      opt.value = slug;
+      opt.textContent = label;
+      mobileBrandSelect.append(opt);
+    });
+    mobileBrandSelect.hidden = sortedBrands.length === 0;
+    mobileBrandSelect.value = brandMap.has(currentBrandFilter) ? currentBrandFilter : 'all';
+  }
+}
+
+function syncMobileCategorySelectFromFilterRow() {
+  if (!mobileCategorySelect || !filterRow) return;
+  mobileCategorySelect.replaceChildren();
+  const btns = [...filterRow.querySelectorAll('button[data-filter]')];
+  btns.forEach((btn) => {
+    const opt = document.createElement('option');
+    opt.value = btn.dataset.filter || 'all';
+    opt.textContent = opt.value === 'all' ? 'Categorias' : btn.textContent;
+    mobileCategorySelect.append(opt);
+  });
+  mobileCategorySelect.value = currentEquipmentFilter;
+}
+
+function getPageTokens(current, total) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const tokens = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) tokens.push('...');
+  for (let p = start; p <= end; p += 1) tokens.push(p);
+  if (end < total - 1) tokens.push('...');
+  tokens.push(total);
+  return tokens;
+}
+
+function scrollToSection(sectionEl) {
+  if (!sectionEl || typeof sectionEl.scrollIntoView !== 'function') return;
+  const reduceMotion = typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  sectionEl.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
+function renderPaginationBar({
+  navEl,
+  rangeEl,
+  footerEl = null,
+  totalItems,
+  pageSize = PAGE_SIZE,
+  currentPage,
+  totalPages,
+  startIdx,
+  endIdx,
+  singular,
+  plural,
+  emptyText,
+  onPageChange
+}) {
+  if (rangeEl) {
+    if (totalItems === 0) {
+      rangeEl.textContent = emptyText;
+    } else if (totalItems <= pageSize) {
+      rangeEl.textContent = totalItems === 1 ? `1 ${singular}` : `${totalItems} ${plural}`;
+    } else {
+      rangeEl.textContent = `Mostrando ${startIdx + 1}–${endIdx} de ${totalItems} ${plural}`;
+    }
+  }
+
+  if (footerEl) {
+    footerEl.hidden = totalPages <= 1;
+  }
+
+  if (!navEl) return;
+  navEl.replaceChildren();
+  if (totalPages <= 1) {
+    navEl.hidden = true;
+    return;
+  }
+
+  navEl.hidden = false;
+
+  const makeBtn = (label, targetPage, { disabled = false, current = false, ariaLabel = '' } = {}) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'page-btn';
+    btn.textContent = label;
+    btn.disabled = disabled;
+    if (current) btn.setAttribute('aria-current', 'page');
+    if (ariaLabel) btn.setAttribute('aria-label', ariaLabel);
+    if (!disabled && !current) {
+      btn.addEventListener('click', () => onPageChange(targetPage));
+    }
+    return btn;
+  };
+
+  navEl.append(
+    makeBtn('← Anterior', currentPage - 1, {
+      disabled: currentPage <= 1,
+      ariaLabel: 'Página anterior'
+    })
+  );
+
+  getPageTokens(currentPage, totalPages).forEach((token) => {
+    if (token === '...') {
+      const span = document.createElement('span');
+      span.className = 'page-ellipsis';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = '…';
+      navEl.append(span);
+      return;
+    }
+    navEl.append(
+      makeBtn(String(token), token, {
+        current: token === currentPage,
+        ariaLabel: `Página ${token}`
+      })
+    );
+  });
+
+  navEl.append(
+    makeBtn('Próxima →', currentPage + 1, {
+      disabled: currentPage >= totalPages,
+      ariaLabel: 'Próxima página'
+    })
+  );
+}
+
+function applyEquipmentView({ announce = false, scrollToTop = false } = {}) {
+  const products = [...productGrid.querySelectorAll('[data-product]')];
+  const queryNorm = normalizeSearchText(currentSearchQuery);
+
+  const matching = products.filter((product) => {
+    if (currentEquipmentFilter !== 'all' && product.dataset.category !== currentEquipmentFilter) {
+      return false;
+    }
+    if (currentBrandFilter !== 'all' && (product.dataset.brand || '') !== currentBrandFilter) {
+      return false;
+    }
+    if (queryNorm) {
+      const key = product.dataset.product;
+      const item = equipmentCatalog.get(key);
+      const titleEl = product.querySelector('h3');
+      const typeEl = product.querySelector('.product-type');
+      const haystack = normalizeSearchText([
+        item ? item.title : (titleEl ? titleEl.textContent : ''),
+        item ? item.subtitle : '',
+        item ? item.categoryName : (typeEl ? typeEl.textContent : ''),
+        item ? item.brandLabel : (product.dataset.brand || ''),
+        item ? item.description : (equipment[key] || '')
+      ].filter(Boolean).join(' '));
+      if (!haystack.includes(queryNorm)) return false;
+    }
+    return true;
+  });
+
+  const totalItems = matching.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / EQUIPMENT_PAGE_SIZE));
+  if (equipmentCurrentPage > totalPages) equipmentCurrentPage = totalPages;
+  if (equipmentCurrentPage < 1) equipmentCurrentPage = 1;
+
+  const startIdx = (equipmentCurrentPage - 1) * EQUIPMENT_PAGE_SIZE;
+  const endIdx = Math.min(startIdx + EQUIPMENT_PAGE_SIZE, totalItems);
+  const visibleSet = new Set(matching.slice(startIdx, endIdx));
+
+  products.forEach((product) => {
+    product.hidden = !visibleSet.has(product);
+  });
+
+  if (equipmentEmptyState) {
+    equipmentEmptyState.hidden = totalItems > 0;
+  }
+
+  renderPaginationBar({
+    navEl: equipmentPagination,
+    rangeEl: equipmentRange,
+    totalItems,
+    pageSize: EQUIPMENT_PAGE_SIZE,
+    currentPage: equipmentCurrentPage,
+    totalPages,
+    startIdx,
+    endIdx,
+    singular: 'equipamento',
+    plural: 'equipamentos',
+    emptyText: 'Nenhum equipamento encontrado.',
+    onPageChange: (targetPage) => {
+      equipmentCurrentPage = targetPage;
+      applyEquipmentView({ scrollToTop: true });
+    }
+  });
+
+  if (announce && filterStatus) {
+    if (totalItems === 0) {
+      filterStatus.textContent = 'Nenhum item exibido.';
+    } else if (totalPages > 1) {
+      filterStatus.textContent = `Mostrando ${startIdx + 1} a ${endIdx} de ${totalItems} itens (página ${equipmentCurrentPage} de ${totalPages}).`;
+    } else {
+      filterStatus.textContent = totalItems === 1 ? '1 item exibido.' : totalItems + ' itens exibidos.';
+    }
+  }
+
+  if (scrollToTop) scrollToSection(catalogSection);
+}
+
+const servicesSectionEl = document.querySelector('#servicos');
+const serviceFilterRow = document.querySelector('#service-filter-row');
+const serviceFilterGroup = document.querySelector('#service-filter-group');
+const mobileServiceCategorySelect = document.querySelector('#mobile-service-category-select');
+const servicesMobileFilters = document.querySelector('#services-mobile-filters');
+const servicesSearchInput = document.querySelector('#services-search');
+const servicesSearchClear = document.querySelector('#services-search-clear');
+const servicesEmptyState = document.querySelector('#services-empty-state');
+const servicesFilterStatus = document.querySelector('#services-filter-status');
+const servicesRangeEl = document.querySelector('#services-range');
+const servicesPaginationEl = document.querySelector('#services-pagination');
+
+const STATIC_SERVICES_DATA = {
+  locacao: {
+    categoryName: 'LOCAÇÃO',
+    title: 'Locação',
+    description: 'Iluminação, grip e elétrica montados em um pacote de acordo com o seu plano de filmagem.'
+  },
+  gaffer: {
+    categoryName: 'EQUIPE DE SET',
+    title: 'Gaffer e equipe de luz',
+    description: 'Planejamento com a direção de fotografia, montagem e operação da iluminação durante a diária.'
+  },
+  'direcao-fotografia': {
+    categoryName: 'DIREÇÃO',
+    title: 'Direção de fotografia',
+    description: 'Concepção visual, escolhas de câmera e iluminação, do briefing à captação.'
+  }
+};
+
+function syncServiceCategoryControls() {
+  if (serviceFilterRow) {
+    [...serviceFilterRow.querySelectorAll('button[data-service-filter]')].forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.serviceFilter === currentServiceFilter));
+    });
+  }
+  if (mobileServiceCategorySelect) {
+    mobileServiceCategorySelect.value = currentServiceFilter;
+  }
+}
+
+function syncMobileServiceCategorySelect() {
+  if (!mobileServiceCategorySelect || !serviceFilterRow) return;
+  mobileServiceCategorySelect.replaceChildren();
+  const btns = [...serviceFilterRow.querySelectorAll('button[data-service-filter]')];
+  btns.forEach((btn) => {
+    const opt = document.createElement('option');
+    opt.value = btn.dataset.serviceFilter || 'all';
+    opt.textContent = opt.value === 'all' ? 'Categorias' : btn.textContent;
+    mobileServiceCategorySelect.append(opt);
+  });
+  mobileServiceCategorySelect.value = currentServiceFilter;
+  const hasCategories = btns.length > 1;
+  if (servicesMobileFilters) servicesMobileFilters.hidden = !hasCategories;
+  if (serviceFilterGroup) serviceFilterGroup.hidden = false;
+}
+
+function createServicePlaceholderSvg(title) {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('width', '36');
+  svg.setAttribute('height', '36');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const norm = normalizeSearchText(title);
+  const addPath = (tag, attrs) => {
+    const el = document.createElementNS(svgNS, tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    svg.append(el);
+  };
+
+  if (norm.includes('gaffer') || norm.includes('luz') || norm.includes('iluminacao') || norm.includes('eletric')) {
+    addPath('path', { d: 'M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5' });
+    addPath('path', { d: 'M9 18h6' });
+    addPath('path', { d: 'M10 22h4' });
+  } else if (norm.includes('direcao') || norm.includes('fotografia') || norm.includes('camera') || norm.includes('video')) {
+    addPath('path', { d: 'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z' });
+    addPath('circle', { cx: '12', cy: '13', r: '3' });
+  } else {
+    addPath('path', { d: 'm7.5 4.27 9 5.15' });
+    addPath('path', { d: 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z' });
+    addPath('path', { d: 'm3.3 7 8.7 5 8.7-5' });
+    addPath('path', { d: 'M12 22V12' });
+  }
+  return svg;
+}
+
+function applyServicesView({ announce = false, scrollToTop = false } = {}) {
+  const listEl = document.querySelector('.services-list');
+  if (!listEl) return;
+  const items = [...listEl.querySelectorAll('article')];
+  const queryNorm = normalizeSearchText(currentServiceSearchQuery);
+
+  const matching = items.filter((article) => {
+    if (currentServiceFilter !== 'all' && (article.dataset.serviceCategory || '') !== currentServiceFilter) {
+      return false;
+    }
+    if (queryNorm) {
+      const idxAttr = article.dataset.serviceIndex;
+      const svc = idxAttr !== undefined ? servicesCatalog[Number(idxAttr)] : null;
+      const titleEl = article.querySelector('h3');
+      const typeEl = article.querySelector('.product-type');
+      const descEl = article.querySelector('.service-card-desc');
+      const haystack = normalizeSearchText([
+        svc ? svc.title : (titleEl ? titleEl.textContent : ''),
+        svc ? svc.subtitle : '',
+        svc ? svc.categoryName : (typeEl ? typeEl.textContent : ''),
+        svc ? svc.description : (descEl ? descEl.textContent : ''),
+        svc ? svc.notes : ''
+      ].filter(Boolean).join(' '));
+      if (!haystack.includes(queryNorm)) return false;
+    }
+    return true;
+  });
+
+  const totalItems = matching.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  if (servicesCurrentPage > totalPages) servicesCurrentPage = totalPages;
+  if (servicesCurrentPage < 1) servicesCurrentPage = 1;
+
+  const startIdx = (servicesCurrentPage - 1) * PAGE_SIZE;
+  const endIdx = Math.min(startIdx + PAGE_SIZE, totalItems);
+  const visibleSet = new Set(matching.slice(startIdx, endIdx));
+
+  items.forEach((article) => {
+    article.hidden = !visibleSet.has(article);
+  });
+
+  if (servicesEmptyState) {
+    servicesEmptyState.hidden = totalItems > 0;
+  }
+
+  renderPaginationBar({
+    navEl: servicesPaginationEl,
+    rangeEl: servicesRangeEl,
+    totalItems,
+    pageSize: PAGE_SIZE,
+    currentPage: servicesCurrentPage,
+    totalPages,
+    startIdx,
+    endIdx,
+    singular: 'serviço',
+    plural: 'serviços',
+    emptyText: 'Nenhum serviço encontrado.',
+    onPageChange: (targetPage) => {
+      servicesCurrentPage = targetPage;
+      applyServicesView({ scrollToTop: true });
+    }
+  });
+
+  if (announce && servicesFilterStatus) {
+    if (totalItems === 0) {
+      servicesFilterStatus.textContent = 'Nenhum serviço exibido.';
+    } else if (totalPages > 1) {
+      servicesFilterStatus.textContent = `Mostrando ${startIdx + 1} a ${endIdx} de ${totalItems} serviços (página ${servicesCurrentPage} de ${totalPages}).`;
+    } else {
+      servicesFilterStatus.textContent = totalItems === 1 ? '1 serviço exibido.' : `${totalItems} serviços exibidos.`;
+    }
+  }
+
+  if (scrollToTop) scrollToSection(servicesSectionEl);
+}
+
+const projectsSectionEl = document.querySelector('#projetos');
+const projectsFooterEl = document.querySelector('#projects-footer');
+const projectsRangeEl = document.querySelector('#projects-range');
+const projectsPaginationEl = document.querySelector('#projects-pagination');
+
+function applyProjectsView({ scrollToTop = false } = {}) {
+  const gridEl = document.querySelector('.project-grid');
+  if (!gridEl) return;
+  const items = [...gridEl.querySelectorAll('article')];
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  if (projectsCurrentPage > totalPages) projectsCurrentPage = totalPages;
+  if (projectsCurrentPage < 1) projectsCurrentPage = 1;
+
+  const startIdx = (projectsCurrentPage - 1) * PAGE_SIZE;
+  const endIdx = Math.min(startIdx + PAGE_SIZE, totalItems);
+  const visibleSet = new Set(items.slice(startIdx, endIdx));
+
+  items.forEach((article) => {
+    article.hidden = !visibleSet.has(article);
+  });
+
+  renderPaginationBar({
+    navEl: projectsPaginationEl,
+    rangeEl: projectsRangeEl,
+    footerEl: projectsFooterEl,
+    totalItems,
+    pageSize: PAGE_SIZE,
+    currentPage: projectsCurrentPage,
+    totalPages,
+    startIdx,
+    endIdx,
+    singular: 'projeto',
+    plural: 'projetos',
+    emptyText: 'Nenhum projeto encontrado.',
+    onPageChange: (targetPage) => {
+      projectsCurrentPage = targetPage;
+      applyProjectsView({ scrollToTop: true });
+    }
+  });
+
+  if (scrollToTop) scrollToSection(projectsSectionEl);
+}
 
 filterRow.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-filter]');
   if (!button) return;
-  const filters = [...filterRow.querySelectorAll('button[data-filter]')];
-  const products = [...productGrid.querySelectorAll('[data-product]')];
-  filters.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
-  const category = button.dataset.filter;
-  products.forEach((product) => {
-    product.hidden = category !== 'all' && product.dataset.category !== category;
-  });
-  const count = products.filter((product) => !product.hidden).length;
-  filterStatus.textContent = count === 1 ? '1 item exibido.' : count + ' itens exibidos.';
+  currentEquipmentFilter = button.dataset.filter || 'all';
+  equipmentCurrentPage = 1;
+  syncCategoryControls();
+  applyEquipmentView({ announce: true });
 });
+
+if (brandFilterRow) {
+  brandFilterRow.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-brand]');
+    if (!button) return;
+    currentBrandFilter = button.dataset.brand || 'all';
+    equipmentCurrentPage = 1;
+    syncBrandControls();
+    applyEquipmentView({ announce: true });
+  });
+}
+
+if (mobileCategorySelect) {
+  mobileCategorySelect.addEventListener('change', () => {
+    currentEquipmentFilter = mobileCategorySelect.value || 'all';
+    equipmentCurrentPage = 1;
+    syncCategoryControls();
+    applyEquipmentView({ announce: true });
+  });
+}
+
+if (mobileBrandSelect) {
+  mobileBrandSelect.addEventListener('change', () => {
+    currentBrandFilter = mobileBrandSelect.value || 'all';
+    equipmentCurrentPage = 1;
+    syncBrandControls();
+    applyEquipmentView({ announce: true });
+  });
+}
+
+if (equipmentSearchInput) {
+  equipmentSearchInput.addEventListener('input', () => {
+    currentSearchQuery = equipmentSearchInput.value || '';
+    if (equipmentSearchClear) equipmentSearchClear.hidden = !currentSearchQuery;
+    equipmentCurrentPage = 1;
+    applyEquipmentView({ announce: true });
+  });
+}
+
+if (equipmentSearchClear && equipmentSearchInput) {
+  equipmentSearchClear.addEventListener('click', () => {
+    equipmentSearchInput.value = '';
+    currentSearchQuery = '';
+    equipmentSearchClear.hidden = true;
+    equipmentCurrentPage = 1;
+    applyEquipmentView({ announce: true });
+    equipmentSearchInput.focus();
+  });
+}
+
+if (serviceFilterRow) {
+  serviceFilterRow.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-service-filter]');
+    if (!button) return;
+    currentServiceFilter = button.dataset.serviceFilter || 'all';
+    servicesCurrentPage = 1;
+    syncServiceCategoryControls();
+    applyServicesView({ announce: true });
+  });
+}
+
+if (mobileServiceCategorySelect) {
+  mobileServiceCategorySelect.addEventListener('change', () => {
+    currentServiceFilter = mobileServiceCategorySelect.value || 'all';
+    servicesCurrentPage = 1;
+    syncServiceCategoryControls();
+    applyServicesView({ announce: true });
+  });
+}
+
+if (servicesSearchInput) {
+  servicesSearchInput.addEventListener('input', () => {
+    currentServiceSearchQuery = servicesSearchInput.value || '';
+    if (servicesSearchClear) servicesSearchClear.hidden = !currentServiceSearchQuery;
+    servicesCurrentPage = 1;
+    applyServicesView({ announce: true });
+  });
+}
+
+if (servicesSearchClear && servicesSearchInput) {
+  servicesSearchClear.addEventListener('click', () => {
+    servicesSearchInput.value = '';
+    currentServiceSearchQuery = '';
+    servicesSearchClear.hidden = true;
+    servicesCurrentPage = 1;
+    applyServicesView({ announce: true });
+    servicesSearchInput.focus();
+  });
+}
+
+rebuildBrandFiltersFromDom();
+syncMobileCategorySelectFromFilterRow();
+syncMobileServiceCategorySelect();
+applyEquipmentView();
+applyServicesView();
+applyProjectsView();
 
 const productDialog = document.querySelector('#product-dialog');
 const quoteDialog = document.querySelector('#quote-dialog');
@@ -215,7 +865,18 @@ function renderDialogGallery(imgEl, thumbsEl, captionEl, photos, altFallback) {
 }
 
 productGrid.addEventListener('click', (event) => {
-  const trigger = event.target.closest('.product-trigger');
+  const addBtn = event.target.closest('.quick-add-btn');
+  if (addBtn) {
+    const product = addBtn.closest('[data-product]');
+    const name = addBtn.dataset.addName || (product && product.querySelector('h3') ? product.querySelector('h3').textContent : '');
+    if (!name) return;
+    if (selected.has(name)) selected.delete(name);
+    else selected.add(name);
+    renderSelection();
+    return;
+  }
+
+  const trigger = event.target.closest('.product-trigger, .product-text-trigger');
   if (!trigger) return;
   const product = trigger.closest('[data-product]');
   if (!product) return;
@@ -296,18 +957,45 @@ const projectGridEl = document.querySelector('.project-grid');
 
 if (servicesListEl) {
   servicesListEl.addEventListener('click', (event) => {
-    const btn = event.target.closest('.service-details-btn');
-    if (!btn) return;
-    const idx = Number(btn.dataset.serviceIndex);
-    const svc = servicesCatalog[idx];
-    if (!svc) return;
-    openDetailDialog({
-      categoryLabel: svc.categoryName || 'SERVIÇOS',
-      title: svc.title,
-      description: svc.description || svc.subtitle || '',
-      notes: svc.notes || '',
-      photos: svc.photos || []
-    });
+    const addBtn = event.target.closest('.quick-add-btn');
+    if (addBtn) {
+      const card = addBtn.closest('article');
+      const name = addBtn.dataset.addName || (card && card.querySelector('h3') ? card.querySelector('h3').textContent : '');
+      if (!name) return;
+      if (selected.has(name)) selected.delete(name);
+      else selected.add(name);
+      renderSelection();
+      return;
+    }
+
+    const trigger = event.target.closest('.service-trigger, .service-text-trigger, .service-details-btn');
+    if (!trigger) return;
+
+    if (trigger.dataset.serviceIndex !== undefined) {
+      const idx = Number(trigger.dataset.serviceIndex);
+      const svc = servicesCatalog[idx];
+      if (!svc) return;
+      openDetailDialog({
+        categoryLabel: svc.categoryName || 'SERVIÇOS',
+        title: svc.title,
+        description: svc.description || svc.subtitle || '',
+        notes: svc.notes || '',
+        photos: svc.photos || []
+      });
+      return;
+    }
+
+    const staticKey = trigger.dataset.serviceStatic;
+    if (staticKey && STATIC_SERVICES_DATA[staticKey]) {
+      const svc = STATIC_SERVICES_DATA[staticKey];
+      openDetailDialog({
+        categoryLabel: svc.categoryName,
+        title: svc.title,
+        description: svc.description,
+        notes: '',
+        photos: []
+      });
+    }
   });
 }
 
@@ -329,6 +1017,40 @@ if (projectGridEl) {
   });
 }
 
+const catalogQuoteBtn = document.querySelector('#catalog-quote-btn');
+const catalogQuoteCount = document.querySelector('#catalog-quote-count');
+const catalogQuoteBtnMobile = document.querySelector('#catalog-quote-btn-mobile');
+const catalogQuoteCountMobile = document.querySelector('#catalog-quote-count-mobile');
+const servicesQuoteBtn = document.querySelector('#services-quote-btn');
+const servicesQuoteCount = document.querySelector('#services-quote-count');
+const servicesQuoteBtnMobile = document.querySelector('#services-quote-btn-mobile');
+const servicesQuoteCountMobile = document.querySelector('#services-quote-count-mobile');
+
+function syncQuickAddButtons() {
+  [...document.querySelectorAll('.quick-add-btn')].forEach((btn) => {
+    const name = btn.dataset.addName || '';
+    const isAdded = Boolean(name && selected.has(name));
+    btn.setAttribute('aria-pressed', String(isAdded));
+    btn.textContent = isAdded ? '✓' : '+';
+    btn.setAttribute(
+      'aria-label',
+      isAdded ? `Remover ${name} do orçamento` : `Adicionar ${name} ao orçamento`
+    );
+  });
+}
+
+function syncQuoteButtons() {
+  const count = selected.size;
+  [catalogQuoteCount, catalogQuoteCountMobile, servicesQuoteCount, servicesQuoteCountMobile].forEach((el) => {
+    if (!el) return;
+    el.textContent = String(count);
+    el.hidden = count === 0;
+  });
+  [catalogQuoteBtn, catalogQuoteBtnMobile, servicesQuoteBtn, servicesQuoteBtnMobile].forEach((btn) => {
+    if (btn) btn.classList.toggle('has-items', count > 0);
+  });
+}
+
 function renderSelection() {
   lastSavedLeadSignature = null;
   selection.hidden = selected.size === 0;
@@ -347,6 +1069,8 @@ function renderSelection() {
     item.append(name, remove);
     selectedItems.append(item);
   });
+  syncQuickAddButtons();
+  syncQuoteButtons();
 }
 
 addProduct.addEventListener('click', () => {
@@ -456,7 +1180,7 @@ quoteForm.addEventListener('submit', async (event) => {
   const lines = ['Oi, ACTION! Aqui é ' + name + '. Gostaria de pedir um orçamento.'];
   if (phoneRaw) lines.push('Telefone (WhatsApp): ' + phoneRaw);
   if (dates) lines.push('Data ou período: ' + dates);
-  if (selected.size) lines.push('Equipamentos: ' + [...selected].join(', '));
+  if (selected.size) lines.push('Itens selecionados: ' + [...selected].join(', '));
   lines.push('Sobre o projeto: ' + project);
 
   const message = lines.join('\n\n');
@@ -557,11 +1281,14 @@ window.ActionSite = {
       const cat = item.categoryId ? catMap.get(item.categoryId) : null;
       const categorySlug = cat ? cat.slug : (item.categorySlug || 'outros');
       const categoryName = cat ? cat.name : (item.categoryName || 'Equipamentos');
+      const brandInfo = detectEquipmentBrand(item);
       if (cat) usedCategoryIds.add(cat.id);
       const entry = {
         ...item,
         categorySlug,
-        categoryName
+        categoryName,
+        brandSlug: brandInfo.slug,
+        brandLabel: brandInfo.label
       };
       equipmentCatalog.set(item.id, entry);
       return entry;
@@ -588,12 +1315,13 @@ window.ActionSite = {
       filterRow.append(btn);
     });
 
-    // Rebuild product grid
+    // Rebuild product grid with catalog card layout + quick-add '+' button
     productGrid.replaceChildren();
     normalized.forEach((item) => {
       const article = document.createElement('article');
       article.className = 'product';
       article.dataset.category = item.categorySlug;
+      article.dataset.brand = item.brandSlug || '';
       article.dataset.product = item.id;
 
       const btn = document.createElement('button');
@@ -638,74 +1366,170 @@ window.ActionSite = {
       } else {
         setEmptyImageState();
       }
+      btn.append(imgWrap);
 
       const info = document.createElement('div');
       info.className = 'product-info';
-      const textWrap = document.createElement('div');
+
+      const textBtn = document.createElement('button');
+      textBtn.type = 'button';
+      textBtn.className = 'product-text-trigger';
+      textBtn.setAttribute('aria-label', 'Ver detalhes do ' + item.title);
+      const titleH3 = document.createElement('h3');
+      titleH3.textContent = item.title || '';
       const typeP = document.createElement('p');
       typeP.className = 'product-type';
       typeP.textContent = (item.categoryName || '').toUpperCase();
-      const titleH3 = document.createElement('h3');
-      titleH3.textContent = item.title || '';
-      const subP = document.createElement('p');
-      subP.textContent = item.subtitle || '';
-      textWrap.append(typeP, titleH3, subP);
+      textBtn.append(titleH3, typeP);
 
-      const arrow = document.createElement('span');
-      arrow.className = 'circle-arrow';
-      arrow.setAttribute('aria-hidden', 'true');
-      arrow.textContent = '↗';
+      const quickAdd = document.createElement('button');
+      quickAdd.type = 'button';
+      quickAdd.className = 'quick-add-btn';
+      quickAdd.dataset.addName = item.title || '';
+      quickAdd.setAttribute('aria-pressed', 'false');
+      quickAdd.setAttribute('aria-label', 'Adicionar ' + (item.title || '') + ' ao orçamento');
+      quickAdd.textContent = '+';
 
-      info.append(textWrap, arrow);
-      btn.append(imgWrap, info);
-      article.append(btn);
+      info.append(textBtn, quickAdd);
+      article.append(btn, info);
       productGrid.append(article);
     });
 
+    currentEquipmentFilter = 'all';
+    currentBrandFilter = 'all';
+    equipmentCurrentPage = 1;
+    syncMobileCategorySelectFromFilterRow();
+    rebuildBrandFiltersFromDom();
+    syncQuickAddButtons();
+    applyEquipmentView();
     filterStatus.textContent = '';
   },
 
   setServices(items, categories) {
     if (!servicesListEl) return;
     const catMap = buildCategoriesMap(categories);
+    const usedCategoryIds = new Set();
     servicesCatalog = (Array.isArray(items) ? items : []).map((item) => {
       const cat = item.categoryId ? catMap.get(item.categoryId) : null;
-      return { ...item, categoryName: cat ? cat.name : '' };
+      if (cat) usedCategoryIds.add(cat.id);
+      const categorySlug = cat ? cat.slug : (item.categorySlug || 'outros');
+      const categoryName = cat ? cat.name : (item.categoryName || 'Serviços');
+      return { ...item, categorySlug, categoryName };
     });
+
+    if (serviceFilterRow) {
+      const activeCats = (Array.isArray(categories) ? categories : []).filter(
+        (c) => c.type === 'service' && usedCategoryIds.has(c.id)
+      );
+      serviceFilterRow.replaceChildren();
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.dataset.serviceFilter = 'all';
+      allBtn.setAttribute('aria-pressed', 'true');
+      allBtn.textContent = 'Todos';
+      serviceFilterRow.append(allBtn);
+
+      activeCats.forEach((cat) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.serviceFilter = cat.slug;
+        btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = cat.name;
+        serviceFilterRow.append(btn);
+      });
+    }
 
     servicesListEl.replaceChildren();
     servicesCatalog.forEach((item, idx) => {
       const article = document.createElement('article');
-      if (item.categoryName) {
-        const catP = document.createElement('p');
-        catP.className = 'product-type service-category';
-        catP.textContent = item.categoryName.toUpperCase();
-        article.append(catP);
-      }
-      const h3 = document.createElement('h3');
-      h3.textContent = item.title || '';
-      const p = document.createElement('p');
-      p.textContent = item.subtitle || item.description || '';
-      article.append(h3, p);
+      article.className = 'product service-card';
+      article.dataset.serviceCategory = item.categorySlug;
+      article.dataset.serviceIndex = String(idx);
 
-      const hasPhotos = Array.isArray(item.photos) && item.photos.some((photo) => photo && photo.url);
-      const hasNotes = Boolean(item.notes && item.notes.trim());
-      const hasExtraDesc = Boolean(item.subtitle && item.description && item.subtitle.trim() !== item.description.trim());
-      if (hasPhotos || hasNotes || hasExtraDesc) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'underlink service-details-btn';
-        btn.dataset.serviceIndex = String(idx);
-        btn.append(document.createTextNode('Ver detalhes '));
-        const arrow = document.createElement('span');
-        arrow.setAttribute('aria-hidden', 'true');
-        arrow.textContent = '↗';
-        btn.append(arrow);
-        article.append(btn);
+      const mediaBtn = document.createElement('button');
+      mediaBtn.type = 'button';
+      mediaBtn.className = 'product-trigger service-trigger';
+      mediaBtn.dataset.serviceIndex = String(idx);
+      mediaBtn.setAttribute('aria-label', 'Ver detalhes de ' + (item.title || 'serviço'));
+
+      const mediaWrap = document.createElement('div');
+      mediaWrap.className = 'product-image service-card-media';
+      const photoList = Array.isArray(item.photos) ? item.photos : [];
+      const firstPhoto = photoList.find((p) => Boolean(cloudinaryUrl(p, 720)))
+        || (item.imageUrl ? { url: item.imageUrl } : null)
+        || (item.photoUrl ? { url: item.photoUrl } : null);
+      const imageSrc = firstPhoto ? cloudinaryUrl(firstPhoto, 720) : '';
+      const rawFallbackSrc = firstPhoto ? resolveRawPhotoUrl(firstPhoto) : '';
+
+      const setPlaceholderMedia = () => {
+        mediaWrap.classList.add('is-placeholder');
+        mediaWrap.replaceChildren(createServicePlaceholderSvg(item.title || ''));
+      };
+
+      if (imageSrc) {
+        const img = document.createElement('img');
+        img.src = imageSrc;
+        img.width = 720;
+        img.height = 470;
+        img.alt = '';
+        img.decoding = 'async';
+        let triedRawFallback = false;
+        img.addEventListener('error', () => {
+          if (!triedRawFallback && rawFallbackSrc && img.src !== rawFallbackSrc) {
+            triedRawFallback = true;
+            img.src = rawFallbackSrc;
+            return;
+          }
+          setPlaceholderMedia();
+        });
+        mediaWrap.append(img);
+      } else {
+        setPlaceholderMedia();
+      }
+      mediaBtn.append(mediaWrap);
+
+      const info = document.createElement('div');
+      info.className = 'product-info';
+
+      const textBtn = document.createElement('button');
+      textBtn.type = 'button';
+      textBtn.className = 'product-text-trigger service-text-trigger';
+      textBtn.dataset.serviceIndex = String(idx);
+      textBtn.setAttribute('aria-label', 'Ver detalhes de ' + (item.title || 'serviço'));
+
+      const titleH3 = document.createElement('h3');
+      titleH3.textContent = item.title || '';
+      const typeP = document.createElement('p');
+      typeP.className = 'product-type';
+      typeP.textContent = (item.categoryName || 'SERVIÇOS').toUpperCase();
+      textBtn.append(titleH3, typeP);
+
+      const shortDesc = (item.subtitle || item.description || '').trim();
+      if (shortDesc) {
+        const descP = document.createElement('p');
+        descP.className = 'service-card-desc';
+        descP.textContent = shortDesc;
+        textBtn.append(descP);
       }
 
+      const quickAdd = document.createElement('button');
+      quickAdd.type = 'button';
+      quickAdd.className = 'quick-add-btn';
+      quickAdd.dataset.addName = item.title || '';
+      quickAdd.setAttribute('aria-pressed', 'false');
+      quickAdd.setAttribute('aria-label', 'Adicionar ' + (item.title || '') + ' ao orçamento');
+      quickAdd.textContent = '+';
+
+      info.append(textBtn, quickAdd);
+      article.append(mediaBtn, info);
       servicesListEl.append(article);
     });
+
+    currentServiceFilter = 'all';
+    servicesCurrentPage = 1;
+    syncMobileServiceCategorySelect();
+    syncQuickAddButtons();
+    applyServicesView();
   },
 
   setProjects(items, categories) {
@@ -773,6 +1597,8 @@ window.ActionSite = {
 
       projectGridEl.append(article);
     });
+    projectsCurrentPage = 1;
+    applyProjectsView();
   }
 };
 

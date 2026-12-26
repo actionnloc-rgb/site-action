@@ -812,3 +812,165 @@
     padding: 18px;
   }
 }
+
+.admin-csv-dialog {
+  width: min(96%, 920px);
+}
+
+.admin-csv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.admin-csv-filename {
+  font-family: ui-monospace, "Courier New", monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.admin-csv-columns {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.admin-csv-columns code,
+#csv-dialog-desc code,
+.admin-csv-options code {
+  font-family: ui-monospace, "Courier New", monospace;
+  font-size: 11px;
+  color: #f0eded;
+}
+
+.admin-csv-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #141214;
+  border: 1px solid #302d2d;
+  border-radius: 5px;
+}
+
+.admin-csv-options .admin-checkbox-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.admin-csv-preview-box {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.admin-csv-summary {
+  font-size: 13px;
+  color: var(--white);
+  font-weight: 600;
+}
+
+.admin-csv-newcats {
+  font-size: 12px;
+  color: #f4d28b;
+  background: #241e13;
+  border: 1px solid #634d24;
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+
+.admin-csv-table-wrap {
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid #302d2d;
+  border-radius: 5px;
+  background: #121012;
+}
+
+.admin-csv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  min-width: 640px;
+}
+
+.admin-csv-table th,
+.admin-csv-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid #262324;
+  vertical-align: top;
+}
+
+.admin-csv-table th {
+  position: sticky;
+  top: 0;
+  background: #1b191b;
+  color: var(--muted);
+  font-family: ui-monospace, "Courier New", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.admin-csv-table tr.is-error td {
+  background: #251517;
+}
+
+.admin-csv-table tr.is-skipped td {
+  color: var(--muted);
+}
+
+.admin-csv-cell-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.admin-csv-cell-note.is-error {
+  color: #ff8e92;
+}
+
+.admin-csv-cell-note.is-warn {
+  color: #f4d28b;
+}
+
+.admin-badge-csv-ready {
+  background: #16281c;
+  border-color: #2f5e3e;
+  color: #a9e5bb;
+}
+
+.admin-badge-csv-error {
+  background: #33171a;
+  border-color: #82363b;
+  color: #ff9ea2;
+}
+
+.admin-badge-csv-skipped {
+  background: #272223;
+  border-color: #4a4244;
+  color: #bdb6b8;
+}
+
+.admin-badge-csv-newcat {
+  background: #2d2515;
+  border-color: #775d2a;
+  color: #f4d28b;
+  margin-left: 6px;
+}
+
+.admin-csv-actions {
+  margin-top: 18px;
+}
+
+#csv-import-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+

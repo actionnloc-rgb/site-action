@@ -4,6 +4,13 @@ import {
   isFirebaseConfigReady,
   isCloudinaryConfigReady
 } from './config-utils.js';
+import {
+  decodeCsvBytes,
+  parseCatalogCsv,
+  buildCsvTemplate,
+  getCsvTemplateFilename,
+  normalizeComparableText
+} from './csv-import.js';
 
 const SECTIONS = {
   equipment: {
@@ -340,6 +347,19 @@ function renderCatalogPanel(sectionKey) {
 
   panel.replaceChildren();
 
+  const importCsvBtn = el('button', {
+    type: 'button',
+    className: 'button button-outline admin-btn-sm',
+    textContent: 'Importar CSV ↑'
+  });
+  const newItemBtn = el('button', {
+    type: 'button',
+    className: 'button button-red admin-btn-sm',
+    textContent: `+ Novo ${cfg.singular.toLowerCase()}`
+  });
+  importCsvBtn.addEventListener('click', () => openCsvImportDialog(sectionKey));
+  newItemBtn.addEventListener('click', () => openItemDialog(sectionKey, null));
+
   const head = el('div', { className: 'admin-section-head' }, [
     el('div', {}, [
       el('h2', { textContent: cfg.label }),
@@ -348,13 +368,8 @@ function renderCatalogPanel(sectionKey) {
         textContent: items.length === 1 ? '1 item cadastrado' : `${items.length} itens cadastrados`
       })
     ]),
-    el('button', {
-      type: 'button',
-      className: 'button button-red admin-btn-sm',
-      textContent: `+ Novo ${cfg.singular.toLowerCase()}`
-    })
+    el('div', { className: 'admin-header-actions' }, [importCsvBtn, newItemBtn])
   ]);
-  head.querySelector('button').addEventListener('click', () => openItemDialog(sectionKey, null));
   panel.append(head);
 
   // Categories management collapsible panel
@@ -982,7 +997,7 @@ photoUploadInput.addEventListener('change', async () => {
       if (/api key|signed/i.test(rawMsg)) {
         uploadError.textContent =
           `Erro no upload: ${rawMsg}. Config atual no navegador: cloudName="${cName}", uploadPreset="${uPreset}". ` +
-          'Esse erro ocorre quando o upload preset no Cloudinary ainda está em modo "Signed" (ou não foi salvo após mudar para "Unsigned"). Abra Settings > Upload > Upload presets, confirme Signing mode = Unsigned e clique em Save.';
+          'Esse erro ocorre quando o "cloudName" está incorreto/não existe no Cloudinary ou quando o upload preset está em modo "Signed" em vez de "Unsigned". Confira o Cloud name exato no Dashboard do Cloudinary e se o preset está salvo como Unsigned; na Vercel, atualize as variáveis e faça Redeploy.';
       } else if (/preset|unsigned/i.test(rawMsg)) {
         uploadError.textContent =
           `Erro no upload: ${rawMsg}. Config atual no navegador: cloudName="${cName}", uploadPreset="${uPreset}". ` +
@@ -1088,6 +1103,429 @@ itemForm.addEventListener('submit', async (e) => {
     }
   }
 });
+
+// ===== Bulk CSV Import Dialog =====
+const csvDialog = document.querySelector('#csv-import-dialog');
+const csvDialogEyebrow = document.querySelector('#csv-dialog-eyebrow');
+const csvDialogTitle = document.querySelector('#csv-dialog-title');
+const csvFileInput = document.querySelector('#csv-file-input');
+const csvDownloadTemplateBtn = document.querySelector('#csv-download-template');
+const csvFilenameEl = document.querySelector('#csv-filename');
+const csvColumnsHintEl = document.querySelector('#csv-columns-hint');
+const csvAutoCatsInput = document.querySelector('#csv-auto-categories');
+const csvSkipDupesInput = document.querySelector('#csv-skip-duplicates');
+const csvDefaultPubInput = document.querySelector('#csv-default-published');
+const csvStatusEl = document.querySelector('#csv-status');
+const csvPreviewBox = document.querySelector('#csv-preview-box');
+const csvSummaryEl = document.querySelector('#csv-summary');
+const csvNewCatsEl = document.querySelector('#csv-newcats');
+const csvColExtraEl = document.querySelector('#csv-col-extra');
+const csvPreviewTbody = document.querySelector('#csv-preview-tbody');
+const csvProgressEl = document.querySelector('#csv-progress');
+const csvProgressFill = document.querySelector('#csv-progress-fill');
+const csvProgressText = document.querySelector('#csv-progress-text');
+const csvImportBtn = document.querySelector('#csv-import-btn');
+const csvCloseBtn = document.querySelector('#csv-dialog-close');
+const csvCancelBtn = document.querySelector('#csv-cancel-btn');
+
+const csvState = {
+  sectionKey: 'equipment',
+  rawText: '',
+  parsed: null,
+  importing: false
+};
+
+function generateDocId(prefix = 'csv') {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let suffix = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `${prefix}_${suffix}`;
+}
+
+function setCsvStatus(message = '', isError = false) {
+  if (!csvStatusEl) return;
+  csvStatusEl.textContent = message;
+  csvStatusEl.classList.toggle('is-error', Boolean(isError));
+}
+
+function setCsvColumnsHint(sectionKey) {
+  if (!csvColumnsHintEl) return;
+  const parts =
+    sectionKey === 'equipment'
+      ? ['Colunas aceitas: ', 'titulo*', ', ', 'classificacao*', ', ', 'subtitulo', ', ', 'descricao', ', ', 'observacoes', ', ', 'visivel', ', ', 'fotos (URLs separadas por |).']
+      : sectionKey === 'projects'
+        ? ['Colunas aceitas: ', 'titulo*', ', ', 'classificacao', ', ', 'marca', ', ', 'variante_marca (netflix/amazon)', ', ', 'subtitulo', ', ', 'descricao', ', ', 'observacoes', ', ', 'visivel', ', ', 'fotos (URLs separadas por |).']
+        : ['Colunas aceitas: ', 'titulo*', ', ', 'classificacao', ', ', 'subtitulo', ', ', 'descricao', ', ', 'observacoes', ', ', 'visivel', ', ', 'fotos (URLs separadas por |).'];
+
+  csvColumnsHintEl.replaceChildren();
+  parts.forEach((segment, idx) => {
+    if (idx % 2 === 1) {
+      csvColumnsHintEl.append(el('code', { textContent: segment }));
+    } else {
+      csvColumnsHintEl.append(document.createTextNode(segment));
+    }
+  });
+}
+
+function resetCsvPreview() {
+  csvState.parsed = null;
+  if (csvPreviewBox) csvPreviewBox.hidden = true;
+  if (csvPreviewTbody) csvPreviewTbody.replaceChildren();
+  if (csvSummaryEl) csvSummaryEl.textContent = '';
+  if (csvNewCatsEl) {
+    csvNewCatsEl.hidden = true;
+    csvNewCatsEl.textContent = '';
+  }
+  if (csvProgressEl) csvProgressEl.hidden = true;
+  if (csvProgressFill) csvProgressFill.style.width = '0%';
+  if (csvProgressText) csvProgressText.textContent = '';
+  if (csvImportBtn) {
+    csvImportBtn.disabled = true;
+    csvImportBtn.textContent = 'Importar itens';
+  }
+}
+
+function refreshCsvPreview() {
+  if (!csvState.rawText) {
+    resetCsvPreview();
+    return;
+  }
+  const cfg = SECTIONS[csvState.sectionKey];
+  const result = parseCatalogCsv({
+    text: csvState.rawText,
+    sectionKey: csvState.sectionKey,
+    categoryRequired: cfg.categoryRequired,
+    catType: cfg.catType,
+    existingCategories: state.categories,
+    existingItems: state[csvState.sectionKey],
+    defaultPublished: csvDefaultPubInput.checked,
+    autoCreateCategories: csvAutoCatsInput.checked,
+    skipDuplicates: csvSkipDupesInput.checked
+  });
+
+  if (!result.ok) {
+    resetCsvPreview();
+    setCsvStatus(result.error || 'Não foi possível ler o arquivo CSV.', true);
+    return;
+  }
+
+  csvState.parsed = result;
+  setCsvStatus(
+    result.unknownHeaders.length > 0
+      ? `Coluna(s) ignorada(s): ${result.unknownHeaders.join(', ')}.`
+      : '',
+    false
+  );
+
+  const { total, valid, errors, skippedDuplicates, newCategories } = result.summary;
+  const summaryParts = [
+    `${total} linha(s) lida(s)`,
+    `${valid} pronta(s) para importar`
+  ];
+  if (skippedDuplicates > 0) summaryParts.push(`${skippedDuplicates} duplicada(s) ignorada(s)`);
+  if (errors > 0) summaryParts.push(`${errors} com erro`);
+  csvSummaryEl.textContent = summaryParts.join(' • ');
+
+  if (newCategories > 0) {
+    csvNewCatsEl.textContent =
+      `Classificação(ões) nova(s) que serão criadas automaticamente (${newCategories}): ${result.newCategories.join(', ')}.`;
+    csvNewCatsEl.hidden = false;
+  } else {
+    csvNewCatsEl.hidden = true;
+    csvNewCatsEl.textContent = '';
+  }
+
+  csvColExtraEl.textContent = csvState.sectionKey === 'projects' ? 'Marca / Subtítulo' : 'Subtítulo';
+  csvPreviewTbody.replaceChildren();
+
+  result.rows.forEach((row) => {
+    const tr = el('tr', {
+      className: row.status === 'error' ? 'is-error' : row.status === 'skipped' ? 'is-skipped' : ''
+    });
+
+    const titleCell = el('td', {}, [row.title || '—']);
+    if (row.warnings.length > 0) {
+      titleCell.append(
+        el('span', { className: 'admin-csv-cell-note is-warn', textContent: row.warnings.join(' • ') })
+      );
+    }
+
+    const catCell = el('td', {}, [row.categoryName || '—']);
+    if (row.isNewCategory && row.status === 'ready') {
+      catCell.append(el('span', { className: 'admin-badge admin-badge-csv-newcat', textContent: 'Nova' }));
+    }
+
+    const extraText = csvState.sectionKey === 'projects'
+      ? [row.brand.replace(/\n+/g, ' '), row.subtitle].filter(Boolean).join(' • ') || '—'
+      : row.subtitle || '—';
+
+    const statusCell = el('td');
+    if (row.status === 'error') {
+      statusCell.append(el('span', { className: 'admin-badge admin-badge-csv-error', textContent: 'Erro' }));
+      statusCell.append(
+        el('span', { className: 'admin-csv-cell-note is-error', textContent: row.errors.join(' • ') })
+      );
+    } else if (row.status === 'skipped') {
+      statusCell.append(el('span', { className: 'admin-badge admin-badge-csv-skipped', textContent: 'Ignorado' }));
+      statusCell.append(
+        el('span', {
+          className: 'admin-csv-cell-note',
+          textContent: row.existsInCatalog ? 'Já cadastrado' : 'Repetido no CSV'
+        })
+      );
+    } else {
+      statusCell.append(el('span', { className: 'admin-badge admin-badge-csv-ready', textContent: 'Pronto' }));
+      if (row.isDuplicate) {
+        statusCell.append(
+          el('span', {
+            className: 'admin-csv-cell-note is-warn',
+            textContent: row.existsInCatalog ? 'Título já existe' : 'Repetido no CSV'
+          })
+        );
+      }
+    }
+
+    tr.append(
+      el('td', { textContent: String(row.lineNumber) }),
+      titleCell,
+      catCell,
+      el('td', { textContent: extraText }),
+      el('td', { textContent: row.photos.length > 0 ? String(row.photos.length) : '0' }),
+      el('td', { textContent: row.published ? 'Sim' : 'Não' }),
+      statusCell
+    );
+    csvPreviewTbody.append(tr);
+  });
+
+  csvPreviewBox.hidden = false;
+  csvImportBtn.disabled = valid === 0;
+  csvImportBtn.textContent = valid === 1 ? 'Importar 1 item' : `Importar ${valid} itens`;
+}
+
+function openCsvImportDialog(sectionKey) {
+  const cfg = SECTIONS[sectionKey];
+  csvState.sectionKey = sectionKey;
+  csvState.rawText = '';
+  csvState.importing = false;
+  csvDialogEyebrow.textContent = cfg.label.toUpperCase();
+  csvDialogTitle.textContent = `Importar ${cfg.label.toLowerCase()} via CSV`;
+  setCsvColumnsHint(sectionKey);
+  csvFileInput.value = '';
+  csvFilenameEl.textContent = '';
+  csvAutoCatsInput.checked = true;
+  csvSkipDupesInput.checked = true;
+  csvDefaultPubInput.checked = true;
+  setCsvStatus('');
+  resetCsvPreview();
+  csvDialog.showModal();
+}
+
+function tryCloseCsvDialog() {
+  if (csvState.importing) {
+    setCsvStatus('Aguarde o término da importação antes de fechar.', true);
+    return;
+  }
+  csvDialog.close();
+}
+
+if (csvDialog) {
+  csvCloseBtn.addEventListener('click', tryCloseCsvDialog);
+  csvCancelBtn.addEventListener('click', tryCloseCsvDialog);
+  csvDialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    tryCloseCsvDialog();
+  });
+
+  csvDownloadTemplateBtn.addEventListener('click', () => {
+    const content = buildCsvTemplate(csvState.sectionKey);
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = getCsvTemplateFilename(csvState.sectionKey);
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  csvFileInput.addEventListener('change', async () => {
+    const file = csvFileInput.files && csvFileInput.files[0];
+    csvFileInput.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      resetCsvPreview();
+      setCsvStatus('Arquivo muito grande. Máximo permitido: 5 MB.', true);
+      return;
+    }
+    csvFilenameEl.textContent = file.name;
+    try {
+      const buffer = await file.arrayBuffer();
+      csvState.rawText = decodeCsvBytes(buffer);
+      refreshCsvPreview();
+    } catch (err) {
+      resetCsvPreview();
+      setCsvStatus('Erro ao ler arquivo CSV: ' + (err.message || 'verifique o arquivo.'), true);
+    }
+  });
+
+  [csvAutoCatsInput, csvSkipDupesInput, csvDefaultPubInput].forEach((checkbox) => {
+    checkbox.addEventListener('change', refreshCsvPreview);
+  });
+
+  csvImportBtn.addEventListener('click', async () => {
+    if (csvState.importing || !csvState.parsed) return;
+    const rowsToImport = csvState.parsed.rows.filter((r) => r.status === 'ready');
+    if (rowsToImport.length === 0) return;
+
+    const cfg = SECTIONS[csvState.sectionKey];
+    csvState.importing = true;
+    csvImportBtn.disabled = true;
+    csvCancelBtn.disabled = true;
+    csvFileInput.disabled = true;
+    csvProgressEl.hidden = false;
+    setCsvStatus('');
+
+    let importedCount = 0;
+    let createdCatsCount = 0;
+
+    try {
+      const { doc, writeBatch, serverTimestamp } = fbApi;
+      const now = serverTimestamp();
+
+      // 1) Resolve / create missing categories first
+      const categoryIdByNormName = new Map();
+      getCategoriesForType(cfg.catType).forEach((cat) => {
+        if (cat.name) categoryIdByNormName.set(normalizeComparableText(cat.name), cat.id);
+      });
+
+      const newCatNames = csvState.parsed.newCategories || [];
+      if (newCatNames.length > 0) {
+        csvProgressText.textContent = `Criando ${newCatNames.length} classificação(ões)...`;
+        const catBatchSize = 400;
+        let maxCatOrder = getCategoriesForType(cfg.catType).reduce(
+          (acc, c) => Math.max(acc, Number(c.order) || 0),
+          0
+        );
+
+        const tempUsedSlugs = new Set(
+          state.categories
+            .filter((c) => c.type === cfg.catType)
+            .map((c) => String(c.slug || '').toLowerCase())
+        );
+
+        const makeSlug = (rawName) => {
+          const base = slugify(rawName);
+          if (!tempUsedSlugs.has(base)) {
+            tempUsedSlugs.add(base);
+            return base;
+          }
+          let idx = 2;
+          while (tempUsedSlugs.has(`${base}-${idx}`)) idx += 1;
+          const unique = `${base}-${idx}`;
+          tempUsedSlugs.add(unique);
+          return unique;
+        };
+
+        for (let i = 0; i < newCatNames.length; i += catBatchSize) {
+          const chunk = newCatNames.slice(i, i + catBatchSize);
+          const batch = writeBatch(state.db);
+          chunk.forEach((catName) => {
+            maxCatOrder += 1;
+            const catId = generateDocId('cat');
+            const slug = makeSlug(catName);
+            batch.set(doc(state.db, 'categories', catId), {
+              type: cfg.catType,
+              name: catName,
+              slug,
+              order: maxCatOrder
+            });
+            categoryIdByNormName.set(normalizeComparableText(catName), catId);
+          });
+          await batch.commit();
+          createdCatsCount += chunk.length;
+        }
+      }
+
+      // 2) Write catalog items in chunks of 400 (Firestore batch limit is 500)
+      const existingItems = state[csvState.sectionKey];
+      let nextOrder = existingItems.reduce((acc, it) => Math.max(acc, Number(it.order) || 0), 0);
+      const chunkSize = 400;
+
+      for (let i = 0; i < rowsToImport.length; i += chunkSize) {
+        const chunk = rowsToImport.slice(i, i + chunkSize);
+        const batch = writeBatch(state.db);
+        chunk.forEach((row) => {
+          nextOrder += 1;
+          const resolvedCategoryId =
+            row.categoryId ||
+            (row.categoryName ? categoryIdByNormName.get(normalizeComparableText(row.categoryName)) || '' : '');
+          const payload = {
+            title: row.title,
+            subtitle: row.subtitle,
+            categoryId: resolvedCategoryId,
+            description: row.description,
+            notes: row.notes,
+            photos: row.photos.map((p) => ({
+              url: p.url,
+              publicId: '',
+              caption: ''
+            })),
+            order: nextOrder,
+            published: Boolean(row.published),
+            createdAt: now,
+            updatedAt: now
+          };
+          if (csvState.sectionKey === 'projects') {
+            payload.brand = row.brand || '';
+            payload.brandVariant = row.brandVariant || '';
+          }
+          const itemId = generateDocId(csvState.sectionKey.slice(0, 3));
+          batch.set(doc(state.db, cfg.collection, itemId), payload);
+        });
+        await batch.commit();
+        importedCount += chunk.length;
+        const pct = Math.round((importedCount / rowsToImport.length) * 100);
+        csvProgressFill.style.width = `${pct}%`;
+        csvProgressText.textContent = `Importando ${importedCount} de ${rowsToImport.length} (${pct}%)...`;
+      }
+
+      const catMsg = createdCatsCount > 0 ? ` e ${createdCatsCount} classificação(ões) criada(s)` : '';
+      showToast(`${importedCount} ${cfg.label.toLowerCase()} importado(s)${catMsg}.`);
+      csvState.importing = false;
+      csvDialog.close();
+      await fetchAllData();
+    } catch (err) {
+      const partialNote =
+        importedCount > 0 ? ` (${importedCount} de ${rowsToImport.length} já foram gravados antes da falha.)` : '';
+      setCsvStatus(`Erro ao importar: ${err.message || 'verifique permissões.'}${partialNote}`, true);
+      if (importedCount > 0 || createdCatsCount > 0) {
+        try {
+          await fetchAllData();
+        } catch {
+          // Keep original error message visible in dialog
+        }
+      }
+    } finally {
+      csvState.importing = false;
+      csvCancelBtn.disabled = false;
+      csvFileInput.disabled = false;
+      if (csvState.parsed && csvState.parsed.summary.valid > 0 && csvDialog.open) {
+        csvImportBtn.disabled = false;
+      }
+    }
+  });
+}
 
 // ===== Leads Panel =====
 const leadSearchInput = document.querySelector('#lead-search');
@@ -1605,7 +2043,7 @@ const authStatus = document.querySelector('#auth-status');
 const configWarning = document.querySelector('#config-warning');
 
 window.addEventListener('beforeunload', (e) => {
-  if (state.editing.dirty || state.dirtyLeads.size > 0) {
+  if (state.editing.dirty || state.dirtyLeads.size > 0 || csvState.importing) {
     e.preventDefault();
     e.returnValue = '';
   }

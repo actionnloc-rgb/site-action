@@ -20,11 +20,11 @@
     <div class="wrap header-inner">
       <a href="#inicio" class="wordmark" aria-label="ACTION Film Equipment, início"><img src="assets/action-logo.webp" width="148" height="42" alt="ACTION Film Equipment"></a>
       <nav class="main-nav" id="navegacao" aria-label="Navegação principal">
-        <a href="#equipamentos">Equipamentos</a>
+        <a href="#equipamentos" class="is-active">Equipamentos</a>
         <a href="#servicos">Serviços</a>
         <a href="#projetos">Projetos</a>
       </nav>
-      <a class="button button-outline header-cta" href="#contato">Pedir orçamento <span aria-hidden="true">↗</span></a>
+      <a class="button button-red header-cta" href="#contato">Solicitar orçamento <span aria-hidden="true">↗</span></a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navegacao" aria-label="Abrir menu"><i></i><i></i></button>
     </div>
   </header>
@@ -33,94 +33,267 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-image" aria-hidden="true"></div>
       <div class="wrap hero-inner">
-        <p class="eyebrow"><span class="rec" aria-hidden="true"></span> LOCAÇÃO E OPERAÇÃO AUDIOVISUAL</p>
-        <h1 id="hero-title">Equipamentos<br>para <em>rodar.</em></h1>
-        <p class="hero-description">Iluminação, grip e elétrica para cinema, publicidade e conteúdo. Com gaffer e direção de fotografia para o seu set.</p>
+        <p class="eyebrow"><span class="rec" aria-hidden="true"></span> ACTION FILM EQUIPMENT — RIO DE JANEIRO</p>
+        <h1 id="hero-title">Equipamentos<br>profissionais.<br>Prontos para <em>o seu set.</em></h1>
+        <p class="hero-description">Locação de iluminação, modificadores, grip e elétrica para cinema, publicidade e produções audiovisuais.</p>
         <div class="hero-actions">
-          <a class="button button-red" href="#equipamentos">Ver equipamentos <span aria-hidden="true">↓</span></a>
-          <a class="hero-link" href="#contato">Fale com a ACTION <span aria-hidden="true">↗</span></a>
+          <a class="button button-red" href="#equipamentos">Explorar catálogo <span aria-hidden="true">↓</span></a>
+          <a class="button button-outline hero-secondary-btn" href="#contato">Solicitar orçamento <span aria-hidden="true">↗</span></a>
         </div>
       </div>
-      <div class="wrap hero-base"><span><span class="location-pin" aria-hidden="true"></span> RIO DE JANEIRO, BRASIL</span></div>
     </section>
 
     <section class="catalog section" id="equipamentos" aria-labelledby="catalog-title">
       <div class="wrap">
-        <p class="eyebrow"><span class="rec" aria-hidden="true"></span> CATÁLOGO</p>
-        <div class="section-head">
-          <h2 id="catalog-title">Equipamentos</h2>
-          <p>Escolha os itens que você precisa e consulte a disponibilidade para as datas do seu projeto.</p>
+        <div class="catalog-top">
+          <div>
+            <h2 id="catalog-title">Equipamentos</h2>
+          </div>
+          <a href="#contato" class="catalog-quote-btn" id="catalog-quote-btn" aria-label="Ir para meu orçamento">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+            <span class="catalog-quote-label">Meu orçamento</span>
+            <span class="catalog-quote-count" id="catalog-quote-count" hidden>0</span>
+          </a>
         </div>
-        <div class="filter-row" aria-label="Filtrar equipamentos">
-          <button type="button" data-filter="all" aria-pressed="true">Todos</button>
-          <button type="button" data-filter="cob" aria-pressed="false">Iluminação COB</button>
-          <button type="button" data-filter="led" aria-pressed="false">Painéis e LEDs</button>
-          <button type="button" data-filter="grip" aria-pressed="false">Grip</button>
-        </div>
-        <p class="sr-only" id="filter-status" aria-live="polite"></p>
 
-        <div class="product-grid">
-          <article class="product" data-category="cob" data-product="nanlite-fc">
-            <button type="button" class="product-trigger" aria-label="Ver detalhes do Nanlite FC-500B">
-              <div class="product-image"><img src="assets/nanlite-fc.webp" width="720" height="470" alt="" loading="lazy"></div>
-              <div class="product-info"><div><p class="product-type">ILUMINAÇÃO COB</p><h3>Nanlite FC-500B</h3><p>LED bicolor</p></div><span class="circle-arrow" aria-hidden="true">↗</span></div>
-            </button>
-          </article>
-          <article class="product" data-category="led" data-product="amaran">
-            <button type="button" class="product-trigger" aria-label="Ver detalhes do amaran F22c">
-              <div class="product-image"><img src="assets/amaran.webp" width="720" height="470" alt="" loading="lazy"></div>
-              <div class="product-info"><div><p class="product-type">PAINÉIS E LEDS</p><h3>amaran F22c</h3><p>Painel LED flexível RGB</p></div><span class="circle-arrow" aria-hidden="true">↗</span></div>
-            </button>
-          </article>
-          <article class="product" data-category="cob" data-product="godox">
-            <button type="button" class="product-trigger" aria-label="Ver detalhes do Godox MS60R">
-              <div class="product-image"><img src="assets/godox.webp" width="720" height="470" alt="" loading="lazy"></div>
-              <div class="product-info"><div><p class="product-type">ILUMINAÇÃO COB</p><h3>Godox MS60R</h3><p>LED RGB compacto</p></div><span class="circle-arrow" aria-hidden="true">↗</span></div>
-            </button>
-          </article>
-          <article class="product" data-category="cob" data-product="nanlite-fs">
-            <button type="button" class="product-trigger" aria-label="Ver detalhes do Nanlite FS-300C">
-              <div class="product-image"><img src="assets/nanlite-fs.webp" width="720" height="470" alt="" loading="lazy"></div>
-              <div class="product-info"><div><p class="product-type">ILUMINAÇÃO COB</p><h3>Nanlite FS-300C</h3><p>LED RGB</p></div><span class="circle-arrow" aria-hidden="true">↗</span></div>
-            </button>
-          </article>
-          <article class="product" data-category="grip" data-product="century">
-            <button type="button" class="product-trigger" aria-label="Ver detalhes de Century e Grip">
-              <div class="product-image"><img src="assets/century.webp" width="720" height="470" alt="" loading="lazy"></div>
-              <div class="product-info"><div><p class="product-type">GRIP</p><h3>Century e Grip</h3><p>Tripés, girafas e acessórios</p></div><span class="circle-arrow" aria-hidden="true">↗</span></div>
-            </button>
-          </article>
-          <article class="product" data-category="led" data-product="aputure">
-            <button type="button" class="product-trigger" aria-label="Ver detalhes do Aputure MC">
-              <div class="product-image"><img src="assets/aputure.webp" width="720" height="470" alt="" loading="lazy"></div>
-              <div class="product-info"><div><p class="product-type">PAINÉIS E LEDS</p><h3>Aputure MC</h3><p>Mini painel LED RGB</p></div><span class="circle-arrow" aria-hidden="true">↗</span></div>
-            </button>
-          </article>
+        <div class="catalog-search-bar">
+          <svg class="catalog-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="search" id="equipment-search" placeholder="Buscar equipamento" aria-label="Buscar equipamento">
+          <button type="button" class="catalog-search-clear" id="equipment-search-clear" aria-label="Limpar busca" hidden>×</button>
         </div>
-        <p class="image-note">Imagens ilustrativas.</p>
+
+        <div class="catalog-mobile-filters" aria-label="Filtros mobile">
+          <label class="sr-only" for="mobile-category-select">Categorias</label>
+          <select id="mobile-category-select" aria-label="Filtrar por categoria">
+            <option value="all">Categorias</option>
+            <option value="cob">Iluminação COB</option>
+            <option value="led">Painéis e LEDs</option>
+            <option value="grip">Grip</option>
+          </select>
+          <label class="sr-only" for="mobile-brand-select">Marcas</label>
+          <select id="mobile-brand-select" aria-label="Filtrar por marca">
+            <option value="all">Marcas</option>
+          </select>
+        </div>
+
+        <div class="catalog-layout">
+          <aside class="catalog-sidebar" aria-label="Filtros do catálogo">
+            <div class="catalog-filter-group">
+              <h3 class="catalog-filter-title">Categorias</h3>
+              <div class="filter-row" role="group" aria-label="Filtrar por categoria">
+                <button type="button" data-filter="all" aria-pressed="true">Todos</button>
+                <button type="button" data-filter="cob" aria-pressed="false">Iluminação COB</button>
+                <button type="button" data-filter="led" aria-pressed="false">Painéis e LEDs</button>
+                <button type="button" data-filter="grip" aria-pressed="false">Grip</button>
+              </div>
+            </div>
+
+            <div class="catalog-filter-group" id="brand-filter-group">
+              <h3 class="catalog-filter-title">Marcas</h3>
+              <div class="brand-filter-row" id="brand-filter-row" role="group" aria-label="Filtrar por marca">
+                <button type="button" data-brand="all" aria-pressed="true">Todas</button>
+              </div>
+            </div>
+          </aside>
+
+          <div class="catalog-main">
+            <p class="sr-only" id="filter-status" aria-live="polite"></p>
+            <div class="product-grid">
+              <article class="product" data-category="cob" data-brand="nanlite" data-product="nanlite-fc">
+                <button type="button" class="product-trigger" aria-label="Ver detalhes do Nanlite FC-500B">
+                  <div class="product-image"><img src="assets/nanlite-fc.webp" width="720" height="470" alt="" loading="lazy"></div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger" aria-label="Ver detalhes do Nanlite FC-500B">
+                    <h3>Nanlite FC-500B</h3>
+                    <p class="product-type">ILUMINAÇÃO COB</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Nanlite FC-500B" aria-pressed="false" aria-label="Adicionar Nanlite FC-500B ao orçamento">+</button>
+                </div>
+              </article>
+              <article class="product" data-category="led" data-brand="amaran" data-product="amaran">
+                <button type="button" class="product-trigger" aria-label="Ver detalhes do amaran F22c">
+                  <div class="product-image"><img src="assets/amaran.webp" width="720" height="470" alt="" loading="lazy"></div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger" aria-label="Ver detalhes do amaran F22c">
+                    <h3>amaran F22c</h3>
+                    <p class="product-type">PAINÉIS E LEDS</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="amaran F22c" aria-pressed="false" aria-label="Adicionar amaran F22c ao orçamento">+</button>
+                </div>
+              </article>
+              <article class="product" data-category="cob" data-brand="godox" data-product="godox">
+                <button type="button" class="product-trigger" aria-label="Ver detalhes do Godox MS60R">
+                  <div class="product-image"><img src="assets/godox.webp" width="720" height="470" alt="" loading="lazy"></div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger" aria-label="Ver detalhes do Godox MS60R">
+                    <h3>Godox MS60R</h3>
+                    <p class="product-type">ILUMINAÇÃO COB</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Godox MS60R" aria-pressed="false" aria-label="Adicionar Godox MS60R ao orçamento">+</button>
+                </div>
+              </article>
+              <article class="product" data-category="cob" data-brand="nanlite" data-product="nanlite-fs">
+                <button type="button" class="product-trigger" aria-label="Ver detalhes do Nanlite FS-300C">
+                  <div class="product-image"><img src="assets/nanlite-fs.webp" width="720" height="470" alt="" loading="lazy"></div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger" aria-label="Ver detalhes do Nanlite FS-300C">
+                    <h3>Nanlite FS-300C</h3>
+                    <p class="product-type">ILUMINAÇÃO COB</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Nanlite FS-300C" aria-pressed="false" aria-label="Adicionar Nanlite FS-300C ao orçamento">+</button>
+                </div>
+              </article>
+              <article class="product" data-category="grip" data-brand="" data-product="century">
+                <button type="button" class="product-trigger" aria-label="Ver detalhes de Century e Grip">
+                  <div class="product-image"><img src="assets/century.webp" width="720" height="470" alt="" loading="lazy"></div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger" aria-label="Ver detalhes de Century e Grip">
+                    <h3>Century e Grip</h3>
+                    <p class="product-type">GRIP</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Century e Grip" aria-pressed="false" aria-label="Adicionar Century e Grip ao orçamento">+</button>
+                </div>
+              </article>
+              <article class="product" data-category="led" data-brand="aputure" data-product="aputure" hidden>
+                <button type="button" class="product-trigger" aria-label="Ver detalhes do Aputure MC">
+                  <div class="product-image"><img src="assets/aputure.webp" width="720" height="470" alt="" loading="lazy"></div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger" aria-label="Ver detalhes do Aputure MC">
+                    <h3>Aputure MC</h3>
+                    <p class="product-type">PAINÉIS E LEDS</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Aputure MC" aria-pressed="false" aria-label="Adicionar Aputure MC ao orçamento">+</button>
+                </div>
+              </article>
+            </div>
+            <p class="catalog-empty-state" id="equipment-empty-state" hidden>Nenhum equipamento encontrado para os filtros selecionados.</p>
+            <div class="catalog-footer">
+              <div class="catalog-footer-meta">
+                <p class="image-note">Imagens ilustrativas.</p>
+                <p class="catalog-range" id="equipment-range" aria-live="polite"></p>
+              </div>
+              <nav class="catalog-pagination" id="equipment-pagination" aria-label="Paginação de equipamentos" hidden></nav>
+            </div>
+            <a href="#contato" class="catalog-quote-btn catalog-quote-btn-mobile" id="catalog-quote-btn-mobile" aria-label="Ir para meu orçamento">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+              <span class="catalog-quote-label">Meu orçamento</span>
+              <span class="catalog-quote-count" id="catalog-quote-count-mobile" hidden>0</span>
+            </a>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="services section" id="servicos" aria-labelledby="services-title">
-      <div class="wrap services-grid">
-        <div>
-          <p class="eyebrow"><span class="rec" aria-hidden="true"></span> SERVIÇOS</p>
-          <h2 id="services-title">Do mapa de<br>luz ao set.</h2>
-          <a class="underlink" href="#contato">Monte seu pacote <span aria-hidden="true">↗</span></a>
+    <section class="catalog services section" id="servicos" aria-labelledby="services-title">
+      <div class="wrap">
+        <div class="catalog-top">
+          <div>
+            <h2 id="services-title">Serviços</h2>
+          </div>
+          <a href="#contato" class="catalog-quote-btn" id="services-quote-btn" aria-label="Ir para meu orçamento">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+            <span class="catalog-quote-label">Meu orçamento</span>
+            <span class="catalog-quote-count" id="services-quote-count" hidden>0</span>
+          </a>
         </div>
-        <div class="services-list">
-          <article>
-            <h3>Locação</h3>
-            <p>Iluminação, grip e elétrica montados em um pacote de acordo com o seu plano de filmagem.</p>
-          </article>
-          <article>
-            <h3>Gaffer e equipe de luz</h3>
-            <p>Planejamento com a direção de fotografia, montagem e operação da iluminação durante a diária.</p>
-          </article>
-          <article>
-            <h3>Direção de fotografia</h3>
-            <p>Concepção visual, escolhas de câmera e iluminação, do briefing à captação.</p>
-          </article>
+
+        <div class="catalog-search-bar">
+          <svg class="catalog-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="search" id="services-search" placeholder="Buscar serviço" aria-label="Buscar serviço">
+          <button type="button" class="catalog-search-clear" id="services-search-clear" aria-label="Limpar busca de serviços" hidden>×</button>
+        </div>
+
+        <div class="catalog-mobile-filters is-single" id="services-mobile-filters" aria-label="Filtros mobile de serviços">
+          <label class="sr-only" for="mobile-service-category-select">Categorias de serviços</label>
+          <select id="mobile-service-category-select" aria-label="Filtrar serviços por categoria">
+            <option value="all">Categorias</option>
+            <option value="locacao">Locação</option>
+            <option value="equipe">Equipe de set</option>
+            <option value="direcao">Direção</option>
+          </select>
+        </div>
+
+        <div class="catalog-layout">
+          <aside class="catalog-sidebar" aria-label="Filtros de serviços">
+            <div class="catalog-filter-group" id="service-filter-group">
+              <h3 class="catalog-filter-title">Categorias</h3>
+              <div class="service-filter-row" id="service-filter-row" role="group" aria-label="Filtrar serviços por categoria">
+                <button type="button" data-service-filter="all" aria-pressed="true">Todos</button>
+                <button type="button" data-service-filter="locacao" aria-pressed="false">Locação</button>
+                <button type="button" data-service-filter="equipe" aria-pressed="false">Equipe de set</button>
+                <button type="button" data-service-filter="direcao" aria-pressed="false">Direção</button>
+              </div>
+            </div>
+          </aside>
+
+          <div class="catalog-main">
+            <p class="sr-only" id="services-filter-status" aria-live="polite"></p>
+            <div class="services-list product-grid">
+              <article class="product service-card" data-service-category="locacao" data-service-key="locacao">
+                <button type="button" class="product-trigger service-trigger" data-service-static="locacao" aria-label="Ver detalhes de Locação">
+                  <div class="product-image service-card-media is-placeholder">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                  </div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger service-text-trigger" data-service-static="locacao" aria-label="Ver detalhes de Locação">
+                    <h3>Locação</h3>
+                    <p class="product-type">LOCAÇÃO</p>
+                    <p class="service-card-desc">Iluminação, grip e elétrica montados em um pacote de acordo com o seu plano de filmagem.</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Locação" aria-pressed="false" aria-label="Adicionar Locação ao orçamento">+</button>
+                </div>
+              </article>
+              <article class="product service-card" data-service-category="equipe" data-service-key="gaffer">
+                <button type="button" class="product-trigger service-trigger" data-service-static="gaffer" aria-label="Ver detalhes de Gaffer e equipe de luz">
+                  <div class="product-image service-card-media is-placeholder">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+                  </div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger service-text-trigger" data-service-static="gaffer" aria-label="Ver detalhes de Gaffer e equipe de luz">
+                    <h3>Gaffer e equipe de luz</h3>
+                    <p class="product-type">EQUIPE DE SET</p>
+                    <p class="service-card-desc">Planejamento com a direção de fotografia, montagem e operação da iluminação durante a diária.</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Gaffer e equipe de luz" aria-pressed="false" aria-label="Adicionar Gaffer e equipe de luz ao orçamento">+</button>
+                </div>
+              </article>
+              <article class="product service-card" data-service-category="direcao" data-service-key="direcao-fotografia">
+                <button type="button" class="product-trigger service-trigger" data-service-static="direcao-fotografia" aria-label="Ver detalhes de Direção de fotografia">
+                  <div class="product-image service-card-media is-placeholder">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                  </div>
+                </button>
+                <div class="product-info">
+                  <button type="button" class="product-text-trigger service-text-trigger" data-service-static="direcao-fotografia" aria-label="Ver detalhes de Direção de fotografia">
+                    <h3>Direção de fotografia</h3>
+                    <p class="product-type">DIREÇÃO</p>
+                    <p class="service-card-desc">Concepção visual, escolhas de câmera e iluminação, do briefing à captação.</p>
+                  </button>
+                  <button type="button" class="quick-add-btn" data-add-name="Direção de fotografia" aria-pressed="false" aria-label="Adicionar Direção de fotografia ao orçamento">+</button>
+                </div>
+              </article>
+            </div>
+            <p class="catalog-empty-state" id="services-empty-state" hidden>Nenhum serviço encontrado para os filtros selecionados.</p>
+            <div class="catalog-footer" id="services-footer">
+              <div class="catalog-footer-meta">
+                <p class="catalog-range" id="services-range" aria-live="polite"></p>
+              </div>
+              <nav class="catalog-pagination" id="services-pagination" aria-label="Paginação de serviços" hidden></nav>
+            </div>
+            <a href="#contato" class="catalog-quote-btn catalog-quote-btn-mobile" id="services-quote-btn-mobile" aria-label="Ir para meu orçamento">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+              <span class="catalog-quote-label">Meu orçamento</span>
+              <span class="catalog-quote-count" id="services-quote-count-mobile" hidden>0</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -138,6 +311,10 @@
           <article><span class="project-brand">prime video</span><h3>Corrida dos Bichos</h3></article>
           <article><span class="project-brand amazon">amazon<br>creators lab</span><h3>Amazon Creators Lab</h3></article>
         </div>
+        <div class="section-pagination-footer" id="projects-footer" hidden>
+          <p class="catalog-range" id="projects-range" aria-live="polite"></p>
+          <nav class="catalog-pagination" id="projects-pagination" aria-label="Paginação de projetos" hidden></nav>
+        </div>
       </div>
     </section>
 
@@ -151,7 +328,7 @@
         </div>
         <form class="quote-form" id="quote-form">
           <div id="quote-selection" hidden>
-            <p class="form-label">Equipamentos selecionados</p>
+            <p class="form-label">Itens selecionados</p>
             <ul id="selected-items" class="selected-items"></ul>
           </div>
           <div class="form-row">

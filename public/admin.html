@@ -211,6 +211,74 @@
     </div>
   </dialog>
 
+  <dialog class="dialog admin-dialog admin-csv-dialog" id="csv-import-dialog" aria-labelledby="csv-dialog-title">
+    <button class="dialog-close" type="button" id="csv-dialog-close" aria-label="Fechar importação CSV">×</button>
+    <div class="dialog-body">
+      <p class="eyebrow" id="csv-dialog-eyebrow"></p>
+      <h2 id="csv-dialog-title">Importar via CSV</h2>
+      <p class="admin-muted" id="csv-dialog-desc">Envie uma planilha CSV (separada por <code>;</code> ou <code>,</code>) para cadastrar vários itens de uma vez.</p>
+
+      <div class="admin-csv-toolbar">
+        <label class="button button-red admin-btn-sm admin-upload-label">
+          Selecionar arquivo CSV
+          <input type="file" id="csv-file-input" accept=".csv,text/csv,text/plain" hidden>
+        </label>
+        <button type="button" class="button button-outline admin-btn-sm" id="csv-download-template">Baixar modelo CSV <span aria-hidden="true">↓</span></button>
+        <span class="admin-muted admin-csv-filename" id="csv-filename"></span>
+      </div>
+
+      <p class="admin-csv-columns" id="csv-columns-hint"></p>
+
+      <div class="admin-csv-options">
+        <label class="admin-checkbox-label">
+          <input type="checkbox" id="csv-auto-categories" checked>
+          <span>Criar automaticamente classificações que ainda não existem</span>
+        </label>
+        <label class="admin-checkbox-label">
+          <input type="checkbox" id="csv-skip-duplicates" checked>
+          <span>Ignorar linhas com título já cadastrado ou repetido</span>
+        </label>
+        <label class="admin-checkbox-label">
+          <input type="checkbox" id="csv-default-published" checked>
+          <span>Publicar como visível quando a coluna <code>visivel</code> estiver vazia</span>
+        </label>
+      </div>
+
+      <p class="admin-status-msg" id="csv-status" role="status" aria-live="polite"></p>
+
+      <div class="admin-csv-preview-box" id="csv-preview-box" hidden>
+        <div class="admin-csv-summary" id="csv-summary"></div>
+        <div class="admin-csv-newcats" id="csv-newcats" hidden></div>
+        <div class="admin-csv-table-wrap">
+          <table class="admin-csv-table">
+            <thead>
+              <tr>
+                <th>Linha</th>
+                <th>Título</th>
+                <th>Classificação</th>
+                <th id="csv-col-extra">Subtítulo</th>
+                <th>Fotos</th>
+                <th>Visível</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="csv-preview-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-upload-progress" id="csv-progress" hidden role="status" aria-live="polite">
+        <div class="admin-progress-track"><div class="admin-progress-fill" id="csv-progress-fill"></div></div>
+        <span id="csv-progress-text"></span>
+      </div>
+
+      <div class="admin-dialog-actions admin-csv-actions">
+        <button type="button" class="button button-outline" id="csv-cancel-btn">Cancelar</button>
+        <button type="button" class="button button-red" id="csv-import-btn" disabled>Importar itens</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="dialog admin-confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
     <button class="dialog-close" type="button" id="confirm-close-btn" aria-label="Fechar confirmação">×</button>
     <div class="dialog-body quote-dialog-body">
